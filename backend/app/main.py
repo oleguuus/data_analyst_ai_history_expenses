@@ -2,6 +2,7 @@ from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.routes.reports import router as reports_router
 from app.core.config import settings
 from app.core.database import get_db_session
 from app.models.report import Report
@@ -10,6 +11,7 @@ from app.services.data_processor import process_bank_statement
 
 
 app = FastAPI(title=settings.app_name)
+app.include_router(reports_router)
 
 
 async def _get_or_create_default_user(session: AsyncSession) -> User:
