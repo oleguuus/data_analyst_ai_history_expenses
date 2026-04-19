@@ -36,6 +36,16 @@ def test_process_bank_statement_detects_columns_and_anomalies() -> None:
         "weekly_trend",
         "largest_purchases",
         "anomalies",
+        "mom_category_deltas",
+        "wow_category_deltas",
+        "recurring_payments",
+        "merchant_concentration",
+        "spend_volatility",
+        "budget_pressure",
+        "refunds_summary",
+        "fixed_vs_variable",
+        "end_of_month_pressure",
+        "forecast",
     }
     assert set(result.keys()) == expected_keys
 
@@ -53,6 +63,8 @@ def test_process_bank_statement_detects_columns_and_anomalies() -> None:
     assert len(anomalies) >= 1
     assert anomalies[0]["description"] == "Flagship Store"
     assert anomalies[0]["reason"] == "Higher than category mean + 2*std"
+    assert "severity_score" in anomalies[0]
+    assert "excess_amount" in anomalies[0]
 
 
 def test_process_bank_statement_raises_for_more_than_5000_rows() -> None:
@@ -92,8 +104,11 @@ def test_filter_transfer_categories_and_custom_exclusions() -> None:
         filename="statement.csv",
         include_transfer_operations=False,
         exclude_categories=["Транспорт"],
+        monthly_income=1000,
     )
 
     assert result["total_spent"] == pytest.approx(200.0, rel=1e-3)
     assert result["top_categories"][0]["name"] == "Рестораны и кафе"
     assert result["weekly_trend"][0]["top_category"] == "Рестораны и кафе"
+    assert result["budget_pressure"]["monthly_income"] == 1000
+    assert result["budget_pressure"]["spent_income_ratio_pct"] is not None

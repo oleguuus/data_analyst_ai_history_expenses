@@ -34,6 +34,7 @@ async def preview_report(
     file: UploadFile = File(...),
     include_transfer_operations: bool = Query(True),
     exclude_categories: str | None = Query(None, description="Comma-separated category names to exclude"),
+    monthly_income: float | None = Query(None, gt=0),
     session: AsyncSession = Depends(get_db_session),
 ) -> dict:
     filename = file.filename or "statement.csv"
@@ -47,6 +48,7 @@ async def preview_report(
             filename=filename,
             include_transfer_operations=include_transfer_operations,
             exclude_categories=excluded,
+            monthly_income=monthly_income,
         )
 
         report = Report(
@@ -69,6 +71,7 @@ async def preview_report(
             "status": report.status,
             "include_transfer_operations": include_transfer_operations,
             "exclude_categories": excluded,
+            "monthly_income": monthly_income,
             "summary": summary,
         }
     except ValueError as exc:
