@@ -65,3 +65,35 @@ def test_process_bank_statement_raises_for_more_than_5000_rows() -> None:
 
     with pytest.raises(ValueError, match="Файл слишком большой. Максимум 5000 строк для MVP."):
         process_bank_statement(file_bytes=content, filename="huge_statement.csv")
+
+
+def test_weekly_trend_does_not_contain_zero_weeks() -> None:
+    csv_data = """Date,Description,Amount,Category
+2026-01-01,Expense A,100.00,Food
+2026-01-28,Expense B,50.00,Food
+"""
+
+    result = process_bank_statement(file_bytes=csv_data.encode("utf-8"), filename="statement.csv")
+
+    assert len(result["weekly_trend"]) >= 1
+    assert all(week_item["amount"] > 0 for week_item in result["weekly_trend"])
+    assert all("top_category" in week_item for week_item in result["weekly_trend"])
+
+
+def test_filter_transfer_categories_and_custom_exclusions() -> None:
+    csv_data = """Date,Description,Amount,Category
+2026-01-01,Transfer A,1000.00,Перевод с карты
+2026-01-02,Coffee,200.00,Рестораны и кафе
+2026-01-03,Taxi,300.00,Транспорт
+"""
+
+    result = process_bank_statement(
+        file_bytes=csv_data.encode("utf-8"),
+        filename="statement.csv",
+        include_transfer_operations=False,
+        exclude_categories=["Транспорт"],
+    )
+
+    assert result["total_spent"] == pytest.approx(200.0, rel=1e-3)
+    assert result["top_categories"][0]["name"] == "Рестораны и кафе"
+    assert result["weekly_trend"][0]["top_category"] == "Рестораны и кафе"

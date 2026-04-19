@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +32,8 @@ async def healthcheck() -> dict[str, str]:
 @app.post("/api/v1/reports/preview", tags=["reports"])
 async def preview_report(
     file: UploadFile = File(...),
+    include_transfer_operations: bool = Query(True),
+    exclude_categories: str | None = Query(None, description="Comma-separated category names to exclude"),
     session: AsyncSession = Depends(get_db_session),
 ) -> dict:
     filename = file.filename or "statement.csv"
@@ -39,7 +41,13 @@ async def preview_report(
 
     try:
         content = await file.read()
-        summary = process_bank_statement(file_bytes=content, filename=filename)
+        excluded = [item.strip() for item in (exclude_categories or "").split(",") if item.strip()]
+        summary = process_bank_statement(
+            file_bytes=content,
+            filename=filename,
+            include_transfer_operations=include_transfer_operations,
+            exclude_categories=excluded,
+        )
 
         report = Report(
             user_id=user.id,
@@ -59,6 +67,8 @@ async def preview_report(
             "report_id": str(report.id),
             "file_name": filename,
             "status": report.status,
+            "include_transfer_operations": include_transfer_operations,
+            "exclude_categories": excluded,
             "summary": summary,
         }
     except ValueError as exc:

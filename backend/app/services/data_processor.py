@@ -10,6 +10,13 @@ DATE_CANDIDATES = ["date", "transaction date", "post date", "дата", "posting
 AMOUNT_CANDIDATES = ["amount", "сумма", "debit", "value", "transaction amount"]
 DESCRIPTION_CANDIDATES = ["description", "memo", "payee", "описание", "name", "details"]
 CATEGORY_CANDIDATES = ["category", "категория", "type", "group"]
+DEFAULT_TRANSFER_CATEGORIES = {
+    "перевод с карты",
+    "перевод сбп",
+    "внутренний перевод",
+    "перевод",
+    "переводы",
+}
 
 
 def _normalize_column_name(value: str) -> str:
@@ -55,7 +62,12 @@ def _read_statement_df(file_bytes: bytes, filename: str) -> pd.DataFrame:
     raise ValueError("Поддерживаются только CSV и Excel файлы")
 
 
-def process_bank_statement(file_bytes: bytes, filename: str) -> dict:
+def process_bank_statement(
+    file_bytes: bytes,
+    filename: str,
+    include_transfer_operations: bool = True,
+    exclude_categories: list[str] | None = None,
+) -> dict:
     df = _read_statement_df(file_bytes=file_bytes, filename=filename)
 
     date_col = _find_column(df.columns, DATE_CANDIDATES)
@@ -97,6 +109,19 @@ def process_bank_statement(file_bytes: bytes, filename: str) -> dict:
     if expenses.empty:
         raise ValueError("Не найдено валидных транзакций")
 
+    categories_to_exclude: set[str] = set()
+    if not include_transfer_operations:
+        categories_to_exclude.update(DEFAULT_TRANSFER_CATEGORIES)
+    if exclude_categories:
+        categories_to_exclude.update({category.strip().casefold() for category in exclude_categories if category.strip()})
+
+    if categories_to_exclude:
+        category_casefold = expenses["Category"].astype(str).str.casefold()
+        expenses = expenses[~category_casefold.isin(categories_to_exclude)].copy()
+
+    if expenses.empty:
+        raise ValueError("Не найдено валидных транзакций после фильтрации категорий")
+
     if len(expenses) > 5000:
         raise ValueError("Файл слишком большой. Максимум 5000 строк для MVP.")
 
@@ -126,10 +151,27 @@ def process_bank_statement(file_bytes: bytes, filename: str) -> dict:
         .reset_index()
         .sort_values("Date")
     )
+    weekly_df = weekly_df[weekly_df["Amount"] > 0].copy()
+
+    weekly_category_df = (
+        expenses.groupby([pd.Grouper(key="Date", freq="W-MON"), "Category"], as_index=False)["Amount"]
+        .sum()
+        .sort_values(["Date", "Amount"], ascending=[True, False])
+    )
+    weekly_top_category_df = weekly_category_df.drop_duplicates(subset=["Date"], keep="first").rename(
+        columns={"Category": "top_category", "Amount": "top_category_amount"}
+    )
+    weekly_df = weekly_df.merge(
+        weekly_top_category_df[["Date", "top_category", "top_category_amount"]],
+        on="Date",
+        how="left",
+    )
+
     weekly_trend = [
         {
             "week": row["Date"].date().isoformat(),
             "amount": float(round(row["Amount"], 2)),
+            "top_category": str(row["top_category"]) if pd.notna(row["top_category"]) else "Uncategorized",
         }
         for _, row in weekly_df.iterrows()
     ]
