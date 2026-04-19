@@ -52,7 +52,7 @@ def test_process_bank_statement_detects_columns_and_anomalies() -> None:
     anomalies = result["anomalies"]
     assert len(anomalies) >= 1
     assert anomalies[0]["description"] == "Flagship Store"
-    assert anomalies[0]["reason"] == "3x higher than average in this category"
+    assert anomalies[0]["reason"] == "Higher than category mean + 2*std"
 
 
 def test_process_bank_statement_raises_for_more_than_5000_rows() -> None:

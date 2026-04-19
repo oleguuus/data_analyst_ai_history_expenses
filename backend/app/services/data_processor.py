@@ -163,7 +163,7 @@ def process_bank_statement(file_bytes: bytes, filename: str) -> dict:
             "description": str(row["Description"]),
             "category": str(row["Category"]),
             "amount": float(round(row["Amount"], 2)),
-            "reason": "3x higher than average in this category",
+            "reason": "Higher than category mean + 2*std",
         }
         for _, row in anomalies_df.iterrows()
     ]
